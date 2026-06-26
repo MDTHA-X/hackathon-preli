@@ -1,0 +1,71 @@
+{
+  "cases": [
+    {
+      "id": "CUSTOM-01",
+      "label": "Health Check Payload (GET /health)",
+      "input": null,
+      "expected_output": {
+        "status": "ok"
+      },
+      "rationale": "GET /health takes no JSON body and should simply return status ok. Required by rubric for API readiness."
+    },
+    {
+      "id": "CUSTOM-02",
+      "label": "Malformed Schema (Missing ticket_id)",
+      "input": {
+        "complaint": "I lost my money"
+      },
+      "expected_output": {
+        "error": "Missing required field(s): ticket_id, complaint."
+      },
+      "rationale": "Missing required fields must not crash the server. It should be caught by the schema validator and return an HTTP 400."
+    },
+    {
+      "id": "CUSTOM-03",
+      "label": "Complex Banglish + Duplicate Payment",
+      "input": {
+        "ticket_id": "TKT-CUSTOM-3",
+        "complaint": "Amr electricity bill duibar kete nise. Ami ekbari pay koresi 1500 tk DESCO te.",
+        "language": "mixed",
+        "channel": "in_app_chat",
+        "user_type": "customer",
+        "transaction_history": [
+          {
+            "transaction_id": "TXN-A01",
+            "timestamp": "2026-06-26T10:15:00Z",
+            "type": "payment",
+            "amount": 1500,
+            "counterparty": "BILLER-DESCO",
+            "status": "completed"
+          },
+          {
+            "transaction_id": "TXN-A02",
+            "timestamp": "2026-06-26T10:15:20Z",
+            "type": "payment",
+            "amount": 1500,
+            "counterparty": "BILLER-DESCO",
+            "status": "completed"
+          }
+        ]
+      },
+      "expected_output": {
+        "ticket_id": "TKT-CUSTOM-3",
+        "relevant_transaction_id": "TXN-A02",
+        "evidence_verdict": "consistent",
+        "case_type": "duplicate_payment",
+        "severity": "high",
+        "department": "payments_ops",
+        "agent_summary": "Customer reports duplicate payment. Two identical 1500 BDT payments to BILLER-DESCO were completed 20 seconds apart (TXN-A01 and TXN-A02). The second is likely the duplicate.",
+        "recommended_next_action": "Verify the duplicate with payments_ops. If the biller confirms only one payment was received, initiate reversal of TXN-A02.",
+        "customer_reply": "We have noted the possible duplicate payment for transaction TXN-A02. Our payments team will verify with the biller and any eligible amount will be returned through official channels. Please do not share your PIN or OTP with anyone.",
+        "human_review_required": true,
+        "confidence": 0.93,
+        "reason_codes": [
+          "duplicate_payment",
+          "type_payment"
+        ]
+      },
+      "rationale": "Detects intent from Banglish 'duibar kete nise'. Identifies the two payments 20s apart and tags the second one (TXN-A02) as the duplicate. Maintains correct safety guardrails in the output."
+    }
+  ]
+}
